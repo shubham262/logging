@@ -1,3 +1,6 @@
+import db from "../models/index.js";
+
+const { User } = db;
 export const createUser = async (req, res) => {
 	try {
 		const { name, email } = req.body;
