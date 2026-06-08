@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import db from "../models/index.js";
+import logger from "../config/winston.js";
 const { Order, Payment } = db;
 export const mockPaymentGateway = async (amount) => {
 	await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -20,9 +21,21 @@ export const processPayment = async (req, res) => {
 	try {
 		const { orderId } = req.params;
 
+		logger.info("Payment processing started", {
+			controller: "paymentController",
+			action: "processPayment",
+			orderId,
+		});
+
 		const order = await Order.findById(orderId);
 
 		if (!order) {
+			logger.warn("Payment attempted for non-existent order", {
+				controller: "paymentController",
+				action: "processPayment",
+				orderId,
+			});
+
 			return res.status(404).json({
 				success: false,
 				message: "Order not found",
@@ -30,6 +43,13 @@ export const processPayment = async (req, res) => {
 		}
 
 		if (order.status === "CONFIRMED") {
+			logger.warn("Duplicate payment attempt", {
+				controller: "paymentController",
+				action: "processPayment",
+				orderId,
+				orderStatus: order.status,
+			});
+
 			return res.status(400).json({
 				success: false,
 				message: "Payment already completed",
@@ -43,18 +63,49 @@ export const processPayment = async (req, res) => {
 			status: "PENDING",
 		});
 
+		logger.info("Payment record created", {
+			controller: "paymentController",
+			action: "processPayment",
+			paymentId: payment._id,
+			orderId,
+			userId: order.userId,
+			amount: order.totalAmount,
+		});
+
 		try {
+			logger.info("Calling payment gateway", {
+				controller: "paymentController",
+				action: "processPayment",
+				paymentId: payment._id,
+				orderId,
+				amount: order.totalAmount,
+			});
+
 			const response = await mockPaymentGateway(order.totalAmount);
 
-			payment.status = "SUCCESS";
+			logger.info("Payment gateway response received", {
+				controller: "paymentController",
+				action: "processPayment",
+				paymentId: payment._id,
+				transactionId: response.transactionId,
+				status: response.status,
+			});
 
+			payment.status = "SUCCESS";
 			payment.transactionId = response.transactionId;
 
 			await payment.save();
 
 			order.status = "CONFIRMED";
-
 			await order.save();
+
+			logger.info("Order confirmed after successful payment", {
+				controller: "paymentController",
+				action: "processPayment",
+				orderId: order._id,
+				paymentId: payment._id,
+				transactionId: payment.transactionId,
+			});
 
 			return res.status(200).json({
 				success: true,
@@ -63,10 +114,19 @@ export const processPayment = async (req, res) => {
 			});
 		} catch (error) {
 			payment.status = "FAILED";
-
 			payment.failureReason = error.message;
 
 			await payment.save();
+
+			logger.error("Payment gateway failed", {
+				controller: "paymentController",
+				action: "processPayment",
+				orderId,
+				paymentId: payment._id,
+				amount: order.totalAmount,
+				errorMessage: error.message,
+				stack: error.stack,
+			});
 
 			return res.status(400).json({
 				success: false,
@@ -75,7 +135,13 @@ export const processPayment = async (req, res) => {
 			});
 		}
 	} catch (error) {
-		console.log(error);
+		logger.error("Payment processing failed unexpectedly", {
+			controller: "paymentController",
+			action: "processPayment",
+			orderId: req.params.orderId,
+			errorMessage: error.message,
+			stack: error.stack,
+		});
 
 		return res.status(500).json({
 			success: false,
@@ -85,9 +151,19 @@ export const processPayment = async (req, res) => {
 };
 export const getAllPayments = async (req, res) => {
 	try {
+		logger.info("Fetching all payments", {
+			controller: "paymentController",
+			action: "getAllPayments",
+		});
 		const payments = await Payment.find()
 			.populate("userId")
 			.populate("orderId");
+
+		logger.info("Payments fetched successfully", {
+			controller: "paymentController",
+			action: "getAllPayments",
+			count: payments.length,
+		});
 
 		return res.status(200).json({
 			success: true,
@@ -95,7 +171,12 @@ export const getAllPayments = async (req, res) => {
 			data: payments,
 		});
 	} catch (error) {
-		console.log(error);
+		logger.error("Failed to fetch payments", {
+			controller: "paymentController",
+			action: "getAllPayments",
+			errorMessage: error.message,
+			stack: error.stack,
+		});
 
 		return res.status(500).json({
 			success: false,
@@ -106,6 +187,11 @@ export const getAllPayments = async (req, res) => {
 
 export const getPaymentById = async (req, res) => {
 	try {
+		logger.info("Fetching payment by id", {
+			controller: "paymentController",
+			action: "getPaymentById",
+			paymentId,
+		});
 		const { paymentId } = req.params;
 
 		const payment = await Payment.findById(paymentId)
@@ -113,18 +199,35 @@ export const getPaymentById = async (req, res) => {
 			.populate("orderId");
 
 		if (!payment) {
+			logger.warn("Payment not found", {
+				controller: "paymentController",
+				action: "getPaymentById",
+				paymentId,
+			});
 			return res.status(404).json({
 				success: false,
 				message: "Payment not found",
 			});
 		}
-
+		logger.info("Payment fetched successfully", {
+			controller: "paymentController",
+			action: "getPaymentById",
+			paymentId,
+			status: payment.status,
+			transactionId: payment.transactionId,
+		});
 		return res.status(200).json({
 			success: true,
 			data: payment,
 		});
 	} catch (error) {
-		console.log(error);
+		logger.error("Failed to fetch payment", {
+			controller: "paymentController",
+			action: "getPaymentById",
+			paymentId,
+			errorMessage: error.message,
+			stack: error.stack,
+		});
 
 		return res.status(500).json({
 			success: false,
