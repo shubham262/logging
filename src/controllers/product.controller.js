@@ -1,4 +1,3 @@
-import logger from "../config/winston.js";
 import db from "../models/index.js";
 
 const { Product } = db;
@@ -31,8 +30,7 @@ export const createProduct = async (req, res) => {
 			price,
 			stock,
 		});
-		console.log("Product Created");
-		logger.info("Product Created");
+
 		return res.status(201).json({
 			success: true,
 			data: product,
@@ -52,8 +50,7 @@ export const createProductsInBulk = async (req, res) => {
 		const products = req.body.products;
 
 		const createdProducts = await Product.insertMany(products);
-		console.log("Product Created");
-		logger.info("Product Created");
+
 		return res.status(201).json({
 			success: true,
 			count: createdProducts.length,
