@@ -3,9 +3,9 @@ import cors from "cors";
 
 import { handleMongoDbConnection } from "./src/config/index.js";
 
-import productRoutes from "./src/routes/product.routes.js";
-import orderRoutes from "./src/routes/order.routes.js";
-import paymentRoutes from "./src/routes/payment.routes.js";
+import productRoutes from "./src/routes/productRoute.js";
+import orderRoutes from "./src/routes/orderRoute.js";
+import paymentRoutes from "./src/routes/paymentRoute.js";
 
 const app = express();
 
