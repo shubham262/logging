@@ -1,6 +1,7 @@
 // import logger from "../config/winston.js";
-import db from "../models/index.js";
 import logger from "../config/pino.js";
+import db from "../models/index.js";
+
 const { Product } = db;
 
 export const getAllProducts = async (req, res) => {

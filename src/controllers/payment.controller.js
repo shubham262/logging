@@ -19,23 +19,19 @@ export const mockPaymentGateway = async (amount) => {
 };
 
 export const processPayment = async (req, res) => {
+	const { orderId } = req.params;
+	const paymentLogger = logger.child({
+		controller: "paymentController",
+		action: "processPayment",
+		orderId,
+	});
 	try {
-		const { orderId } = req.params;
-
-		logger.info("Payment processing started", {
-			controller: "paymentController",
-			action: "processPayment",
-			orderId,
-		});
+		paymentLogger.info("Payment processing started");
 
 		const order = await Order.findById(orderId);
 
 		if (!order) {
-			logger.warn("Payment attempted for non-existent order", {
-				controller: "paymentController",
-				action: "processPayment",
-				orderId,
-			});
+			paymentLogger.warn("Payment attempted for non-existent order");
 
 			return res.status(404).json({
 				success: false,
@@ -44,10 +40,7 @@ export const processPayment = async (req, res) => {
 		}
 
 		if (order.status === "CONFIRMED") {
-			logger.warn("Duplicate payment attempt", {
-				controller: "paymentController",
-				action: "processPayment",
-				orderId,
+			paymentLogger.warn("Duplicate payment attempt", {
 				orderStatus: order.status,
 			});
 
@@ -64,29 +57,23 @@ export const processPayment = async (req, res) => {
 			status: "PENDING",
 		});
 
-		logger.info("Payment record created", {
-			controller: "paymentController",
-			action: "processPayment",
+		paymentLogger.info("Payment record created", {
 			paymentId: payment._id,
-			orderId,
+
 			userId: order.userId,
 			amount: order.totalAmount,
 		});
 
 		try {
-			logger.info("Calling payment gateway", {
-				controller: "paymentController",
-				action: "processPayment",
+			paymentLogger.info("Calling payment gateway", {
 				paymentId: payment._id,
-				orderId,
+
 				amount: order.totalAmount,
 			});
 
 			const response = await mockPaymentGateway(order.totalAmount);
 
-			logger.info("Payment gateway response received", {
-				controller: "paymentController",
-				action: "processPayment",
+			paymentLogger.info("Payment gateway response received", {
 				paymentId: payment._id,
 				transactionId: response.transactionId,
 				status: response.status,
@@ -100,10 +87,7 @@ export const processPayment = async (req, res) => {
 			order.status = "CONFIRMED";
 			await order.save();
 
-			logger.info("Order confirmed after successful payment", {
-				controller: "paymentController",
-				action: "processPayment",
-				orderId: order._id,
+			paymentLogger.info("Order confirmed after successful payment", {
 				paymentId: payment._id,
 				transactionId: payment.transactionId,
 			});
@@ -119,10 +103,7 @@ export const processPayment = async (req, res) => {
 
 			await payment.save();
 
-			logger.error("Payment gateway failed", {
-				controller: "paymentController",
-				action: "processPayment",
-				orderId,
+			paymentLogger.error("Payment gateway failed", {
 				paymentId: payment._id,
 				amount: order.totalAmount,
 				errorMessage: error.message,

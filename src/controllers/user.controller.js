@@ -1,26 +1,23 @@
-// import logger from "../config/winston.js";
+import logger from "../config/winston.js";
+// import logger from "../config/pino.js";
+// import db from "../models/index.js";
 
-import logger from "../config/pino.js";
-import db from "../models/index.js";
-
-const { User } = db;
+// const { User } = db;
 export const createUser = async (req, res) => {
+	const { name, email } = req.body;
+	const userLogger = logger.child({
+		controller: "userController",
+		action: "createUser",
+		email,
+	});
 	try {
-		const { name, email } = req.body;
-		// logger.info("User creation requested", {
-		// 	controller: "userController",
-		// 	action: "createUser",
-		// 	email,
-		// 	name,
-		// });
+		userLogger.info("User creation requested", {
+			name,
+		});
 		const existingUser = await User.findOne({ email });
 
 		if (existingUser) {
-			logger.warn("User creation failed - user already exists", {
-				controller: "userController",
-				action: "createUser",
-				email,
-			});
+			userLogger.warn("User creation failed - user already exists");
 			return res.status(400).json({
 				success: false,
 				message: "User already exists",
@@ -43,10 +40,7 @@ export const createUser = async (req, res) => {
 			data: user,
 		});
 	} catch (error) {
-		logger.error("User creation failed", {
-			controller: "userController",
-			action: "createUser",
-			email: req.body.email,
+		userLogger.error("User creation failed", {
 			errorMessage: error.message,
 			stack: error.stack,
 		});
