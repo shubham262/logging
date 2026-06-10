@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import db from "../models/index.js";
-import logger from "../config/winston.js";
+// import logger from "../config/winston.js";
+import logger from "../config/pino.js";
 const { Order, Payment } = db;
 export const mockPaymentGateway = async (amount) => {
 	await new Promise((resolve) => setTimeout(resolve, 1000));

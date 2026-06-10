@@ -1,16 +1,18 @@
-import logger from "../config/winston.js";
+// import logger from "../config/winston.js";
+
+import logger from "../config/pino.js";
 import db from "../models/index.js";
 
 const { User } = db;
 export const createUser = async (req, res) => {
 	try {
 		const { name, email } = req.body;
-		logger.info("User creation requested", {
-			controller: "userController",
-			action: "createUser",
-			email,
-			name,
-		});
+		// logger.info("User creation requested", {
+		// 	controller: "userController",
+		// 	action: "createUser",
+		// 	email,
+		// 	name,
+		// });
 		const existingUser = await User.findOne({ email });
 
 		if (existingUser) {
@@ -29,13 +31,13 @@ export const createUser = async (req, res) => {
 			name,
 			email,
 		});
-		logger.info("User created successfully", {
-			controller: "userController",
-			action: "createUser",
-			userId: user._id,
-			email: user.email,
-			name: user.name,
-		});
+		// logger.info("User created successfully", {
+		// 	controller: "userController",
+		// 	action: "createUser",
+		// 	userId: user._id,
+		// 	email: user.email,
+		// 	name: user.name,
+		// });
 		return res.status(201).json({
 			success: true,
 			data: user,
